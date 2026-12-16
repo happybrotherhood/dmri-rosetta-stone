@@ -1,0 +1,73 @@
+MASiVar, b = 1000 s/mm^2, PreQual-preprocessed (SNR from the raw scans); 38 scans (11 Cohort I, 27 Cohort II)
+White matter: two-channel FAST white matter (PVE >= 0.5), no voxel removed, per scan. MD in um^2/ms.
+WM voxels per scan: median 50,154 (range 36,494-102,724); 48.7% of the brain mask (range 44.3-56.0)
+Candidate voxels inadmissible in at least one arm: mean 0.12% (range 0.00-0.52); kept
+Median WM voxels per scan 50,154; b = 0 SNR 16.1-39.2 (undefined for 4 scans with interpolated voxels, where MP-PCA fails)
+
+=== FA: variability for a fixed estimator (CoV, %) ===
+arm                          within ses between ses betw ses II betw scanner betw subject
+FSL default (OLS)                  1.45        3.87        1.07         7.08         5.74
+FSL --wls (measured)               1.47        3.95        1.04         6.90         5.74
+MRtrix3 default (IWLS)             1.43        3.86        1.06         7.09         5.76
+MRtrix3 -iter 0 (measured)         1.47        3.95        1.04         6.90         5.74
+DIPY WLS (predicted)               1.44        3.83        1.06         7.04         5.75
+
+=== FA: estimator offset, arm minus FSL --wls (measured) (% of reference mean) ===
+arm                            mean %    min %    max %  mean abs
+FSL default (OLS)               -0.22    -0.54    +0.21    0.0008
+FSL --wls (measured)            +0.00    +0.00    +0.00    0.0000
+MRtrix3 default (IWLS)          +0.51    +0.18    +1.14    0.0017
+MRtrix3 -iter 0 (measured)      -0.00    -0.00    +0.00    0.0000
+DIPY WLS (predicted)            +0.40    +0.02    +0.92    0.0013
+Between toolkit defaults (% of the second):
+  FSL default (OLS) vs MRtrix3 default (IWLS): mean -0.73%, range -0.97 to -0.48%
+  FSL default (OLS) vs DIPY WLS (predicted): mean -0.61%, range -0.90 to -0.36%
+  MRtrix3 default (IWLS) vs DIPY WLS (predicted): mean +0.11%, range +0.06 to +0.22%
+
+=== MD: variability for a fixed estimator (CoV, %) ===
+arm                          within ses between ses betw ses II betw scanner betw subject
+FSL default (OLS)                  0.71        1.81        1.00         2.88         1.56
+FSL --wls (measured)               0.70        2.11        0.87         4.15         1.51
+MRtrix3 default (IWLS)             0.72        1.81        1.00         2.88         1.56
+MRtrix3 -iter 0 (measured)         0.70        2.11        0.87         4.15         1.51
+DIPY WLS (predicted)               0.71        1.81        1.00         2.88         1.56
+
+=== MD: estimator offset, arm minus FSL --wls (measured) (% of reference mean) ===
+arm                            mean %    min %    max %  mean abs
+FSL default (OLS)               +1.90    +0.04    +5.17    0.0136
+FSL --wls (measured)            +0.00    +0.00    +0.00    0.0000
+MRtrix3 default (IWLS)          +1.94    +0.08    +5.23    0.0139
+MRtrix3 -iter 0 (measured)      +0.00    +0.00    +0.00    0.0000
+DIPY WLS (predicted)            +1.93    +0.08    +5.21    0.0138
+Between toolkit defaults (% of the second):
+  FSL default (OLS) vs MRtrix3 default (IWLS): mean -0.04%, range -0.07 to -0.02%
+  FSL default (OLS) vs DIPY WLS (predicted): mean -0.03%, range -0.04 to -0.02%
+  MRtrix3 default (IWLS) vs DIPY WLS (predicted): mean +0.01%, range -0.00 to +0.02%
+
+=== The offset is not constant: how it varies between scans ===
+Offset between weighting schemes = FSL --wls (measured) minus DIPY WLS (predicted);
+between defaults = FSL default (OLS) minus MRtrix3 default (IWLS). Cohort II, first session per scanner.
+FA, weighting schemes: across all scans SD 0.0008 (0.24% of mean FA); per scanner 1A -0.0024, 1B -0.0008, 2 -0.0014, 3 -0.0010; largest difference between scanners 0.0016 (0.48%)
+FA, defaults: across all scans SD 0.0006 (0.18% of mean FA); per scanner 1A -0.0031, 1B -0.0023, 2 -0.0029, 3 -0.0022; largest difference between scanners 0.0009 (0.26%)
+FA: between-scanner CoV 6.90% with measured-signal weighting against 7.04-7.09% with the three defaults (ratio 0.98); between-subject CoV 5.75%
+
+MD, weighting schemes: across all scans SD 0.0100 (1.35% of mean MD); per scanner 1A -0.0265, 1B -0.0089, 2 -0.0058, 3 -0.0025; largest difference between scanners 0.0239 (3.22%)
+MD, defaults: across all scans SD 0.0001 (0.01% of mean MD); per scanner 1A -0.0004, 1B -0.0002, 2 -0.0003, 3 -0.0003; largest difference between scanners 0.0001 (0.02%)
+MD: between-scanner CoV 4.15% with measured-signal weighting against 2.88-2.88% with the three defaults (ratio 1.44); between-subject CoV 1.56%
+
+=== Offset between weighting schemes against scan SNR ===
+FA (FSL --wls minus DIPY WLS): Spearman rho with b = 0 SNR = +0.073 (p = 0.68, n = 34)
+    within scanner 1A: rho = -0.750 (p = 0.00014, n = 20)
+    within scanner 1B: rho = +0.683 (p = 0.042, n = 9)
+    within scanner 3: rho = +0.300 (p = 0.62, n = 5)
+MD (FSL --wls minus DIPY WLS): Spearman rho with b = 0 SNR = +0.652 (p = 3e-05, n = 34)
+    within scanner 1A: rho = -0.408 (p = 0.075, n = 20)
+    within scanner 1B: rho = +0.583 (p = 0.099, n = 9)
+    within scanner 3: rho = +0.600 (p = 0.28, n = 5)
+
+=== Admissibility (brain mask, % of voxels) ===
+FSL default (OLS)            inadmissible 5.72% (range 4.12-7.61); negative eigenvalue 2.60%
+FSL --wls (measured)         inadmissible 4.31% (range 1.69-5.87); negative eigenvalue 2.12%
+MRtrix3 default (IWLS)       inadmissible 4.29% (range 2.36-6.90); negative eigenvalue 0.97%
+MRtrix3 -iter 0 (measured)   inadmissible 3.24% (range 1.70-5.87); negative eigenvalue 1.03%
+DIPY WLS (predicted)         inadmissible 3.45% (range 1.69-5.88); negative eigenvalue 0.00%

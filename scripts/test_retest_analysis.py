@@ -6,11 +6,23 @@ Reads the fits written by fit_test_retest.py and asks the question Reviewer 1
 compared with how much the same measure varies when the same person is scanned
 again?
 
-For every scan, one white-matter mask is used for all five arms: voxels inside
-the shared brain mask whose tensor is admissible in every arm (all eigenvalues
->= 0, largest <= 3.0 um^2/ms) and whose FA exceeds 0.2 in every arm. Each arm
-is then summarised by its mean FA and MD over that mask, so the arms are
-compared on identical voxels.
+For every scan, one white-matter mask is used for all five arms, so the arms
+are compared on identical voxels, and each arm is summarised by its mean FA
+and MD over that mask. --wm selects how the mask is defined:
+
+    fast     (default) two-channel FSL FAST on the b = 0 and mean diffusion-
+             weighted volumes (fast_test_retest.py), white-matter partial
+             volume >= 0.5, then voxels whose tensor is inadmissible in any
+             arm removed (an eigenvalue < 0 or the largest > 3.0 um^2/ms).
+             No tensor estimator takes part in the segmentation. This is the
+             rule of the Stanford and Sherbrooke analyses (arms.py).
+    fast-keep   the same segmentation with no voxel removed
+    fast90      the same with partial volume >= 0.9 (core white matter)
+    fa       FA > 0.2 and admissible in all five arms: the rule of the first
+             revision, kept for comparison. It depends on the fits.
+
+The voxel counts of every scan, and how many voxels each rule removes, are
+written to the per-scan table.
 
 Variability, for a fixed estimator, is decomposed with the MASiVar design:
 
@@ -34,8 +46,9 @@ it makes to between-scanner variability.
 of each scan, because a noise map made after denoising no longer describes
 the noise.
 
-Output (repository root): test_retest_b<shell>[_prequal].txt
-and a per-scan table test_retest_scans_b<shell>[_prequal].tsv
+Output (repository root): test_retest_b<shell>[_prequal][_wm-<rule>].txt
+and a per-scan table test_retest_scans_b<shell>[_prequal][_wm-<rule>].tsv
+(no _wm suffix for the default rule)
 """
 import argparse
 import re
@@ -57,17 +70,48 @@ def load(d, name):
     return nib.load(str(d / name)).get_fdata(dtype=np.float32)
 
 
-def scan_summary(d, raw):
+WM_RULES = {
+    "fast": "two-channel FAST white matter (PVE >= 0.5), admissible in all five arms",
+    "fast-keep": "two-channel FAST white matter (PVE >= 0.5), no voxel removed",
+    "fast90": "two-channel FAST white matter (PVE >= 0.9), admissible in all five arms",
+    "fa": "FA > 0.2 and admissible eigenvalues in all five arms",
+}
+
+
+def fast_wm_pve(d, brain):
+    """White-matter partial volume from the two-channel FAST run of this scan.
+
+    As in arms.py: on the T2-weighted b = 0 image white matter is the darkest
+    of the three classes.
+    """
+    b0 = load(d, "b0_brain.nii.gz")
+    pve = [load(d, f"fast_pve_{i}.nii.gz") for i in range(3)]
+    means = [b0[brain & (p >= 0.5)].mean() for p in pve]
+    return pve[int(np.argmin(means))]
+
+
+def scan_summary(d, raw, rule):
     brain = load(d, "mask.nii.gz") > 0
     A = {a: {k: load(d, f"{a}_{k}.nii.gz") for k in ("FA", "MD", "L1", "L2", "L3")} for a in ARMS}
-    wm = brain.copy()
     row = {"brain": int(brain.sum())}
+    adm = brain.copy()
+    fa02 = brain.copy()
     for a in ARMS:
         ev = np.stack([A[a]["L1"], A[a]["L2"], A[a]["L3"]])
         ok = (ev.min(0) >= 0) & (ev.max(0) <= LMAX)
         row[f"{a}_negeig"] = int((brain & (ev.min(0) < 0)).sum())
         row[f"{a}_inadm"] = int((brain & ~ok).sum())
-        wm &= ok & (A[a]["FA"] > 0.2)
+        adm &= ok
+        fa02 &= A[a]["FA"] > 0.2
+    if rule == "fa":
+        cand = fa02                       # candidate set before the admissibility rule
+        wm = cand & adm
+    else:
+        pve = fast_wm_pve(d, brain)
+        cand = brain & (pve >= (0.9 if rule == "fast90" else 0.5))
+        wm = cand if rule == "fast-keep" else cand & adm
+    row["wm_candidate"] = int(cand.sum())
+    row["wm_inadm"] = int((cand & ~adm).sum())     # candidates inadmissible in at least one arm
     row["wm"] = int(wm.sum())
     for a in ARMS:
         row[f"{a}_FA"] = float(A[a]["FA"][wm].mean())
@@ -107,9 +151,11 @@ def main():
     ap.add_argument("--shell", default="1000")
     ap.add_argument("--ref", default="fsl_wls", choices=ARMS)
     ap.add_argument("--source", default="raw", choices=["raw", "prequal"])
+    ap.add_argument("--wm", default="fast", choices=WM_RULES)
     args = ap.parse_args()
     tag = f"b{args.shell}" + ("" if args.source == "raw" else f"_{args.source}")
     base = DER / tag
+    wmtag = "" if args.wm == "fast" else f"_wm-{args.wm}"
 
     rows = []
     for done in sorted(base.glob("sub-*/ses-*/run-*/done")):
@@ -119,10 +165,10 @@ def main():
         m = re.match(r"ses-s(\d)([AB]?)x(\d)", ses)
         r = {"sub": sub, "ses": ses, "run": rn, "cohort": "I" if sub.startswith("sub-cIs") else "II",
              "scanner": m.group(1) + m.group(2), "repeat": int(m.group(3))}
-        r.update(scan_summary(d, raw))
+        r.update(scan_summary(d, raw, args.wm))
         rows.append(r)
     if args.source != "raw":
-        raw_tsv = ROOT / f"test_retest_scans_b{args.shell}.tsv"
+        raw_tsv = ROOT / f"test_retest_scans_b{args.shell}{wmtag}.tsv"
         if not raw_tsv.exists():
             raise SystemExit(f"Run the raw analysis first: {raw_tsv} is needed for SNR")
         lines = [l.split("\t") for l in raw_tsv.read_text().splitlines()]
@@ -132,7 +178,7 @@ def main():
             r["snr_b0"] = snr_raw.get((r["sub"], r["ses"], r["run"]), float("nan"))
 
     cols = list(rows[0].keys())
-    with open(ROOT / f"test_retest_scans_{tag}.tsv", "w") as f:
+    with open(ROOT / f"test_retest_scans_{tag}{wmtag}.tsv", "w") as f:
         f.write("\t".join(cols) + "\n")
         for r in rows:
             f.write("\t".join(f"{r[c]:.5f}" if isinstance(r[c], float) else str(r[c]) for c in cols) + "\n")
@@ -142,8 +188,16 @@ def main():
     src = "unprocessed" if args.source == "raw" else "PreQual-preprocessed (SNR from the raw scans)"
     p(f"MASiVar, b = {args.shell} s/mm^2, {src}; {len(rows)} scans "
       f"({sum(r['cohort'] == 'I' for r in rows)} Cohort I, {sum(r['cohort'] == 'II' for r in rows)} Cohort II)")
-    p("White matter: FA > 0.2 and admissible eigenvalues in all five arms, per scan. MD in um^2/ms.")
+    p(f"White matter: {WM_RULES[args.wm]}, per scan. MD in um^2/ms.")
     snrs = np.array([r["snr_b0"] for r in rows])
+    frac = np.array([100 * r["wm"] / r["brain"] for r in rows])
+    excl = np.array([100 * r["wm_inadm"] / r["wm_candidate"] for r in rows])
+    p(f"WM voxels per scan: median {np.median([r['wm'] for r in rows]):,.0f} "
+      f"(range {min(r['wm'] for r in rows):,}-{max(r['wm'] for r in rows):,}); "
+      f"{frac.mean():.1f}% of the brain mask (range {frac.min():.1f}-{frac.max():.1f})")
+    p(f"Candidate voxels inadmissible in at least one arm: mean {excl.mean():.2f}% "
+      f"(range {excl.min():.2f}-{excl.max():.2f}); "
+      + ("kept" if args.wm == "fast-keep" else "removed"))
     p(f"Median WM voxels per scan {np.median([r['wm'] for r in rows]):,.0f}; "
       f"b = 0 SNR {np.nanmin(snrs):.1f}-{np.nanmax(snrs):.1f} "
       f"(undefined for {int(np.isnan(snrs).sum())} scans with interpolated voxels, where MP-PCA fails)")
@@ -213,6 +267,11 @@ def main():
             rho, pv = spearmanr(snr[ok], off[ok])
             p(f"{metric} (FSL --wls minus DIPY WLS): Spearman rho with b = 0 SNR = {rho:+.3f} "
               f"(p = {pv:.2g}, n = {int(ok.sum())})")
+            for sc in sorted({r["scanner"] for r in rows}):
+                sel = ok & np.array([r["scanner"] == sc for r in rows])
+                if sel.sum() >= 5:
+                    rho, pv = spearmanr(snr[sel], off[sel])
+                    p(f"    within scanner {sc}: rho = {rho:+.3f} (p = {pv:.2g}, n = {int(sel.sum())})")
     except ImportError:
         p("scipy not available")
     p("")
@@ -224,7 +283,7 @@ def main():
           f"negative eigenvalue {neg.mean():.2f}%")
 
     text = "\n".join(out)
-    (ROOT / f"test_retest_{tag}.txt").write_text(text + "\n")
+    (ROOT / f"test_retest_{tag}{wmtag}.txt").write_text(text + "\n")
     print(text)
 
 

@@ -81,8 +81,9 @@ def agreement_figure(subj):
         ax.set_ylim(0, 1)
         ax.set_xlabel(f"{ta} FA", fontsize=9)
         ax.set_ylabel(f"{tb} FA", fontsize=9)
-        ax.set_title(f"r = {pearsonr(a, b)[0]:.4f}\nMAE = {np.abs(a - b).mean():.4f}   "
-                     f"n = {int(sel.sum()):,}", fontsize=9)
+        mad = np.abs(a - b).mean()
+        mad = f"{mad:.4f}" if mad >= 1e-3 else f"{mad:.1e}"
+        ax.set_title(f"r = {pearsonr(a, b)[0]:.4f}\nMAD = {mad}   n = {int(sel.sum()):,}", fontsize=9)
         ax.set_aspect("equal")
         ax.legend(fontsize=7)
         bland_altman(fig.add_subplot(gs[2, col]), a, b, ta, tb, unit="FA")
@@ -254,8 +255,8 @@ def bias_figure():
         x = np.arange(len(rows))
         obs = [v[3] for _, v in rows]; s100 = [v[4] for _, v in rows]; s127 = [v[5] for _, v in rows]
         ax.plot(x, obs, color="0.15", marker="o", lw=2, markersize=7, mec="white", label="observed, real data")
-        ax.plot(x, s127, color=COLORS["DIPY"], marker="^", lw=2, markersize=7, mec="white", label="noise on the real tensors, 1.27σ")
-        ax.plot(x, s100, color=COLORS["DIPY"], marker="^", mfc="white", lw=1.5, ls="--", markersize=7, label="noise on the real tensors, 1.00σ")
+        ax.plot(x, s127, color=COLORS["DIPY"], marker="^", lw=2, markersize=7, mec="white", label="noise on the fitted tensors, 1.27σ")
+        ax.plot(x, s100, color=COLORS["DIPY"], marker="^", mfc="white", lw=1.5, ls="--", markersize=7, label="noise on the fitted tensors, 1.00σ")
         ax.set_xticks(x)
         ax.set_xticklabels([b for b, _ in rows])
         ax.set_xlabel("FA bin (DIPY fit)")

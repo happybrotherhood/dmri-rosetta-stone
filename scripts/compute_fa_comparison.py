@@ -221,11 +221,13 @@ def bland_altman(ax, a, b, label_a, label_b, unit_scale=1.0, unit=""):
     md = np.mean(diff)
     sd = np.std(diff, ddof=1)
     ax.scatter(mean_val, diff, s=1, alpha=0.2, color="steelblue", rasterized=True)
-    ax.axhline(md, color="black", lw=1.2, label=f"Bias = {md:.4f}")
+    def fmt(v):     # four decimals, or scientific notation where that would print as zero
+        return f"{v:.4f}" if abs(v) >= 1e-3 or v == 0 else f"{v:.1e}"
+    ax.axhline(md, color="black", lw=1.2, label=f"Mean difference = {fmt(md)}")
     ax.axhline(md + 1.96 * sd, color="red", lw=1, ls="--",
-               label=f"+1.96 SD = {md + 1.96 * sd:.4f}")
+               label=f"+1.96 SD = {fmt(md + 1.96 * sd)}")
     ax.axhline(md - 1.96 * sd, color="red", lw=1, ls="--",
-               label=f"-1.96 SD = {md - 1.96 * sd:.4f}")
+               label=f"-1.96 SD = {fmt(md - 1.96 * sd)}")
     # Where two arms agree to numerical precision, a handful of voxels with a
     # non-physical fit would set the whole y-axis and hide the limits of
     # agreement. Scale the axis to the bulk of the differences, and say on the
@@ -237,7 +239,7 @@ def bland_altman(ax, a, b, label_a, label_b, unit_scale=1.0, unit=""):
         if outside:
             ax.text(0.02, 0.02,
                     f"{outside:,} voxels outside the axis\n"
-                    f"(largest difference {np.abs(diff - md).max():.4f})",
+                    f"(largest difference {fmt(np.abs(diff - md).max())})",
                     transform=ax.transAxes, fontsize=6.5, va="bottom", color="dimgray")
     suffix = f" ({unit})" if unit else ""
     ax.set_xlabel(f"Mean{suffix}", fontsize=9)
