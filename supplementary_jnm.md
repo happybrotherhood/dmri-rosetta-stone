@@ -39,7 +39,7 @@ When a toolkit lacks a stage, the page says so; for example, FSL has no denoiser
 |---|---|
 | **Project name** | dMRI Rosetta Stone |
 | **Project home page** | https://github.com/happybrotherhood/dmri-rosetta-stone |
-| **Archived version** | Release v1.3.0, Zenodo concept DOI 10.5281/zenodo.22106454 |
+| **Archived version** | Release v1.3.1, Zenodo concept DOI 10.5281/zenodo.22106454 |
 | **Operating system** | Platform independent (Linux, macOS, Windows) via Docker |
 | **Programming language** | Python 3.12 |
 | **Other requirements** | Docker ≥ 20.10 |

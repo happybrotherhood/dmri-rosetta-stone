@@ -92,4 +92,4 @@ Four inconsistencies were found while the analyses were repeated, and were corre
 - Some FA values of the predicted-signal arm in the earlier Supplementary Table S15 did not match the output of the script. The table is now generated directly from that output.
 - The sentence describing Supplementary Figure S4 carried values from an earlier voxel set and now agrees with Table 3.
 
-The new scripts and their outputs have been added to the repository, which is archived on Zenodo as release v1.3.0 under the existing concept DOI, and the commands that regenerate every table are listed in Supplementary Section S9.
+The new scripts and their outputs have been added to the repository, which is archived on Zenodo as release v1.3.1 under the existing concept DOI, and the commands that regenerate every table are listed in Supplementary Section S9.
