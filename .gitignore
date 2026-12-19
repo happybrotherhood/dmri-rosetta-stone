@@ -62,3 +62,25 @@ data/masivar/
 data/hcp/*/arms/
 data/hcp/*/arms_denoised/
 data/hcp/*/arms_b*/
+
+# Manuscript, letters and submission package: kept locally, not part of the public repository
+cover_letter*.md
+response_to_reviewers*.md
+submission_jnm/
+article_*.md
+article_*.docx
+intro.md
+highlights_jnm.md
+supplementary_jnm.md
+latex/
+templates/
+docs/PAPER_EXPLAINED.*
+docs/STUDY_GUIDE.*
+scripts/build_submission.sh
+scripts/polish_docx.py
+scripts/uniform_format.py
+scripts/make_marked_up.py
+scripts/line_refs.py
+scripts/build_explainer_docx.py
+scripts/build_study_guide_docx.py
+scripts/build_latex.py
